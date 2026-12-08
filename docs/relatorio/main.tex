@@ -1,0 +1,89 @@
+% !TeX program = xelatex
+\documentclass[11pt,a4paper]{article}
+\usepackage[brazil]{babel}
+\usepackage[a4paper,left=25mm,right=25mm,top=24mm,bottom=23mm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
+\usepackage{caption,etoolbox,fancyhdr,microtype}
+\usepackage{hyperref}
+\definecolor{azul}{HTML}{14536C}
+\definecolor{tinta}{HTML}{172731}
+\definecolor{cinza}{HTML}{475560}
+\definecolor{linha}{HTML}{D7E3E9}
+\hypersetup{
+  colorlinks=true, linkcolor=azul, urlcolor=azul, citecolor=azul,
+  pdftitle={Compressão é previsão},
+  pdfauthor={Emily Kathrin Ribeiro Silva, Gustavo Ribeiro Bernardo, Lucas Maia Fontes Pineiro, Matheus Ramos de Oliveira Queiroz e Pedro Matheus Simões Ferreira},
+  pdfsubject={Relatório final de MAE0552 — Introdução à Teoria da Informação}
+}
+\urlstyle{same}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false,hypcap=false,skip=4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{cinza} MAE0552 \enspace $\cdot$ \enspace IME--USP}
+\fancyhead[R]{\small\sffamily\color{cinza} Compressão é previsão}
+\fancyfoot[C]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\setlength{\parskip}{0.32em}
+\setlength{\emergencystretch}{1.8em}
+
+\newcommand{\matricula}[1]{}
+\IfFileExists{matriculas.tex}{\input{matriculas.tex}}{}
+\newcommand{\DKL}{D_{\mathrm{KL}}}
+\newcommand{\repo}{https://github.com/peo5/char-transformer-compression}
+\newcommand{\revisao}{75531aa7092dd7aa0e8b30bc442466169ac3985d}
+\renewcommand{\arraystretch}{1.09}
+
+\begin{document}
+\selectlanguage{brazil}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\color{tinta}
+{\sffamily\bfseries Universidade de São Paulo\par}
+{\sffamily Instituto de Matemática e Estatística\par}
+\vspace{0.9em}
+{\color{linha}\noindent\rule{\linewidth}{0.65pt}\par}
+\vfill
+{\sffamily\color{azul}\bfseries MAE0552 \enspace $\cdot$ \enspace Introdução à Teoria da Informação\par}
+\vspace{1.2em}
+{\fontsize{36}{42}\selectfont\bfseries Compressão é previsão\par}
+\vspace{0.6em}
+{\Large Transformers de caractere na Wikipédia\\ em português e inglês\par}
+\vspace{1.4em}
+{\large\sffamily Relatório final\par}
+\vfill
+{\large
+Emily Kathrin Ribeiro Silva\matricula{a}\par
+Gustavo Ribeiro Bernardo\matricula{b}\par
+Lucas Maia Fontes Pineiro\matricula{c}\par
+Matheus Ramos de Oliveira Queiroz\matricula{d}\par
+Pedro Matheus Simões Ferreira\matricula{e}\par}
+\vspace{1.6em}
+{\sffamily Docente \enspace Prof. Eduardo Jordão Neves\par}
+\vfill
+{\sffamily São Paulo, 2026\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+
+\input{secoes/01-pergunta-e-fundamentos}
+\clearpage
+\input{secoes/02-dados-e-metodo}
+\clearpage
+\input{secoes/03-compressao}
+\clearpage
+\input{secoes/04-idioma}
+\clearpage
+\input{secoes/05-custo-e-conclusao}
+\clearpage
+\phantomsection
+\pdfbookmark[1]{Referências}{referencias}
+\begingroup
+\small
+\raggedright
+\setlength{\parskip}{0pt}
+\apptocmd{\thebibliography}{\setlength{\itemsep}{0.18em}}{}{}
+\bibliographystyle{plain}
+\bibliography{referencias}
+\endgroup
+\end{document}

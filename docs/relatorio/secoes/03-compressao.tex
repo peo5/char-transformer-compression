@@ -1,0 +1,51 @@
+\section{Compressão no teste}
+
+\subsection{Taxa preditiva e efeito do contexto}
+
+A Tabela~\ref{tab:taxas} compara as taxas dos arquivos convencionais com a entropia cruzada dos modelos na própria língua. Os dois maiores transformers ficam abaixo do xz na condição de pesos compartilhados. Para 10M, as reduções são 30,9\% em PT e 28,7\% em EN. O ganho entre tamanhos diminui. Em PT, a passagem de 0,1M a 1M economiza 0,570 bpc, e a de 1M a 10M economiza 0,277 bpc.
+
+\begin{center}
+\captionof{table}{Taxas do teste em bpc. As colunas contêm o tamanho efetivo dos arquivos clássicos convertido em bpc ou a entropia cruzada das janelas do transformer.}
+\label{tab:taxas}
+\small
+\begin{tabular}{@{}lrr@{\hspace{20pt}}lrr@{}}
+\toprule
+Compressor & PT & EN & Transformer & PT & EN\\
+\midrule
+gzip & 2,891 & 2,872 & 0,1M & 2,370 & 2,429\\
+xz & 2,205 & 2,186 & 1M & 1,799 & 1,850\\
+zstd & 2,237 & 2,218 & 10M & 1,523 & 1,559\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A Figura~\ref{fig:contexto} mostra a queda da perda à medida que o modelo recebe mais contexto. Em PT, o 10M passa de 3,497 para 1,445 bpc entre a primeira e a última posição. Com n-gramas no treino em PT, a estimativa cai de 4,337 para 1,818 bpc entre zero e cinco caracteres de contexto, em 100M de caracteres. Com apenas 10M de caracteres, a estimativa em cinco cai para 1,656 bpc, pois contextos raros podem parecer previsíveis na amostra de ajuste.
+
+\par\smallskip
+\begingroup\centering
+\includegraphics[width=0.96\linewidth]{figuras/contexto-resumo.pdf}
+\captionof{figure}{Entropia cruzada por posição nas janelas de teste. A escala do contexto é logarítmica.}
+\label{fig:contexto}
+\par\endgroup\smallskip
+
+\subsection{Tamanho do arquivo e recuperação}
+
+\begin{center}
+\captionof{table}{Codificação de um milhão de caracteres. Houve recuperação exata da entrada normalizada nas seis execuções. As taxas estão em bpc.}
+\label{tab:codec}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Modelo & Bytes & Taxa ideal & Taxa real & Real $-$ ideal\\
+\midrule
+PT 0,1M & 298.837 & 2,3719 & 2,3907 & 0,0188\\
+EN 0,1M & 304.167 & 2,4146 & 2,4333 & 0,0188\\
+PT 1M & 223.354 & 1,7681 & 1,7868 & 0,0188\\
+EN 1M & 226.502 & 1,7934 & 1,8120 & 0,0187\\
+PT 10M & 186.210 & 1,4709 & 1,4897 & 0,0187\\
+EN 10M & 189.510 & 1,4972 & 1,5161 & 0,0188\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+O cabeçalho guarda o total de símbolos em oito bytes e o comprimento de cada fluxo em quatro bytes. Seus 2.056 bytes equivalem a 0,016448 bpc, de 87\% a 88\% da diferença entre arquivo e ideal. O restante inclui o encerramento dos fluxos, o preenchimento até completar bytes e efeitos da aritmética inteira. A codificação de 1 MB com 10M levou cerca de 38 minutos por língua. As taxas do arquivo referem-se ao primeiro megabyte em janelas deslizantes. As taxas preditivas da Tabela~\ref{tab:taxas} usam o teste completo com reinícios de contexto.

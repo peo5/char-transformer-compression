@@ -1,0 +1,34 @@
+\section{Custo total e conclusão}
+
+\subsection{Quanto custa disponibilizar o modelo?}
+
+Quando o receptor já tem o modelo, o custo do texto é dado pelo bitstream e suas estruturas. Para estimar o envio dos pesos junto com o texto, usamos um código em duas partes, com $m$ parâmetros de 32 bits. Se o texto tem $N$ alvos e taxa preditiva $r$, a estimativa total é
+\[
+r_{\mathrm{duas\ partes}}=r+\frac{32m}{N}.
+\]
+No modelo de 10M, 319,3 milhões de bits de pesos acrescentam cerca de 31,93 bpc no teste. O custo fica em torno de 33,5 bpc e supera a referência do xz. Mantidas as taxas de teste, o ponto de equilíbrio estimado é de 468M caracteres para PT e 509M para EN. A extrapolação varia com as taxas efetivas em novos textos.
+
+Uma segunda contabilidade calcula o comprimento \emph{prequential}. Cada lote é avaliado antes de atualizar o modelo com seus alvos, e o custo registrado é a soma das perdas pré-atualização ao longo do treino. Um decodificador teria de reproduzir a inicialização, a ordem dos lotes e as atualizações para dispensar o envio dos pesos finais \cite{blier2018}. No projeto, esse resultado é uma estimativa a partir dos registros de treino. A taxa de validação usada para estimar o código de duas partes no treino também é uma aproximação.
+
+\begin{center}
+\captionof{table}{Comprimento de descrição em bpc, com taxas PT / EN. Duas partes inclui os pesos. A coluna de treino em duas partes usa a taxa de validação como aproximação.}
+\label{tab:custo}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Tamanho & Duas partes, teste & Duas partes, treino & Prequential, treino\\
+\midrule
+0,1M & 2,762 / 2,822 & 2,415 / 2,435 & 2,522 / 2,600\\
+1M & 5,118 / 5,168 & 1,898 / 1,952 & 1,969 / 2,017\\
+10M & 33,452 / 33,488 & 2,327 / 2,363 & 1,678 / 1,737\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Alcance dos resultados}
+
+A recuperação exata vale para o corpus normalizado. A normalização remove parte da informação do texto original, e cada configuração foi treinada uma vez. A diferença de desempenho entre as línguas pode refletir tanto a distribuição dos artigos quanto o ajuste dos modelos. A comparação inclui taxas preditivas, bitstreams medidos e estimativas de descrição, cada uma com contexto, escopo e custos explícitos. Versões do código, dados agregados e instruções de execução constam no \href{\repo/tree/\revisao}{repositório do projeto}.
+
+\subsection{Conclusão}
+
+As probabilidades produzidas pelos transformers se converteram em arquivos com recuperação exata e diferença inferior a 0,019 bpc em relação ao ideal. Com pesos disponíveis, os maiores modelos estimaram a descrição da Wikipédia normalizada a uma taxa cerca de 30\% menor que a do xz. Os resultados de troca de língua e de envio dos pesos mostram que a economia depende de duas condições: o modelo precisa atribuir boas probabilidades ao texto, e o decodificador precisa ter acesso a esse modelo a um custo compatível com o volume de dados.

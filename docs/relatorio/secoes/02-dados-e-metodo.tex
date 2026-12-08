@@ -1,0 +1,30 @@
+\section{Dados e método}
+
+Usamos a Wikipédia de 1º de novembro de 2023. Lemos os seis arquivos Parquet em português e seis dos 41 em inglês. Normalizamos acentos, caixa e pontuação e mantivemos 49 símbolos ASCII. Assim, \emph{informação} vira \emph{informacao}, e cada caractere da entrada ocupa um byte. A referência uniforme em blocos longos é $\log_2 49=5{,}615$ bpc. Removemos artigos com menos de 2.000 caracteres e duplicatas após igualar os dígitos. A divisão por artigo, ordenada por hash de língua e identificador, reserva textos distintos para ajuste, validação e teste \cite{wikipedia}.
+
+\begin{center}
+\captionof{table}{Partições por língua. M denota milhões de caracteres.}
+\label{tab:corpus}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Partição & Caracteres por língua & Artigos PT & Artigos EN\\
+\midrule
+Treino & 400M & 59.490 & 57.191\\
+Validação & 5M & 778 & 748\\
+Teste & 10M & 1.449 & 1.521\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Preditores e referências}
+
+Treinamos um transformer causal de cada tamanho em cada língua. O modelo recebe caracteres anteriores e produz uma distribuição sobre os 49 próximos símbolos via \emph{softmax}. A janela comporta 256 caracteres. As três configurações têm 122.801, 1.036.977 e 9.977.649 parâmetros, denominadas 0,1M, 1M e 10M. Usamos uma época, lotes de 64 janelas, semente 0 e AdamW com aquecimento e decaimento cosseno. As seis execuções fizeram 24.414 atualizações cada. A entropia cruzada calcula $-\ln q_i(x_i)$ com a classe observada e divide por $\ln 2$ para obter bits.
+
+Para estimar a taxa preditiva, avaliamos em \texttt{float32} janelas com 256 alvos. Cada janela recomeça com um caractere de contexto e recebe os seguintes à medida que avança. São 9.999.872 alvos por língua. Como referência externa aos modelos, executamos \texttt{gzip -9}, \texttt{xz -9e} e \texttt{zstd -19 --long=27} sobre cada arquivo completo de teste. Se o resultado tem $B$ bytes para $N$ caracteres, sua taxa é $8B/N$. Também calculamos entropias por contagem de n-gramas para avaliar quanto os contextos curtos explicam.
+
+\subsection{Do preditor ao arquivo}
+
+No teste de ida e volta, codificamos o primeiro milhão de caracteres de cada teste em 512 fluxos paralelos. Cada fluxo começa com uma quebra de linha conhecida e usa uma janela deslizante dos últimos até 256 símbolos. Quantizamos as probabilidades em frequências inteiras positivas que somam $2^{16}$. Para cada símbolo $a$, começamos em $1+\lfloor q(a)(2^{16}-49)\rfloor$ e atribuímos a sobra ao símbolo mais provável. O codificador aritmético usa essas frequências e registradores de 32 bits.
+
+O receptor conhece o modelo e reproduz a mesma tabela de frequências a cada passo. A partir do intervalo codificado, recupera um símbolo e o acrescenta ao contexto para a previsão seguinte. Comparamos os símbolos recuperados com a entrada normalizada. O ideal do codec é calculado pela Equação~\eqref{eq:loss}, usando as probabilidades quantizadas sobre exatamente o mesmo trecho. Esse protocolo permite atribuir a diferença entre o ideal e o arquivo à estrutura e à implementação do código.

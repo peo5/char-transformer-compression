@@ -1,86 +1,48 @@
-# Compressão é previsão, com transformers character-level na Wikipédia
+# Compressão é previsão
 
-Um modelo de linguagem treinado com entropia cruzada também é um compressor. Se o modelo dá probabilidade q(x) ao
-próximo caractere, um codificador aritmético gasta cerca de −log2 q(x) bits para guardá-lo. Ou seja, o arquivo
-comprimido fica com o tamanho da loss do modelo.
+**MAE0552 · Introdução à Teoria da Informação · IME–USP · 2026**
 
-Neste projeto, treinamos transformers pequenos do zero, em PyTorch, com a Wikipédia em português e em inglês, e
-verificamos essa ideia na prática, do treino até o arquivo comprimido e de volta.
+Se o próximo caractere era provável, quantos bits precisamos para registrá-lo? Treinamos seis transformers de caractere do zero na Wikipédia em português e inglês. Medimos quanto custa representar texto com as probabilidades aprendidas, geramos arquivos com um codificador aritmético e verificamos se a descompressão recupera o texto normalizado.
 
-**Os resultados completos, com tabelas, figuras e a explicação de cada medida, estão em [RESULTS.md](RESULTS.md).**
+[Relatório final em PDF (5 páginas de texto)](docs/relatorio/relatorio.pdf) · [Fontes LaTeX](docs/relatorio/) · [Resultados completos](RESULTS.md) · [Reprodução](docs/07-reproducao.md)
 
-## Em poucas linhas
+## Pergunta e métrica
 
-A tabela abaixo mostra os bits por caractere (bpc) no conjunto de teste, que tem 10 milhões de caracteres por língua
-e um alfabeto de 49 símbolos.
+O modelo atribui uma probabilidade $q_i(x_i)$ ao símbolo que aparece na posição $i$, dado o contexto disponível. Seu custo ideal é $-\log_2 q_i(x_i)$. A média desses custos é a entropia cruzada empírica em **bits por caractere (bpc)**. Um codificador aritmético usa a distribuição para produzir um arquivo com comprimento próximo à soma desses custos. Para um arquivo real de $B$ bytes e $N$ caracteres de entrada, o custo é $8B/N$.
 
-| | gzip -9 | xz -9e | modelo 0,1M | modelo 1M | modelo 10M |
-|---|---|---|---|---|---|
-| português | 2,89 | 2,21 | 2,37 | 1,80 | 1,52 |
-| inglês | 2,87 | 2,19 | 2,43 | 1,85 | 1,56 |
+As duas Wikipédias foram normalizadas para o mesmo alfabeto ASCII de 49 símbolos. A referência uniforme é $\log_2 49\approx5{,}61$ bpc. Os modelos foram treinados em arquivos de 400 milhões de caracteres por idioma, com 5 milhões reservados para validação e 10 milhões para teste. A divisão é por artigo.
 
-A compressão funciona de verdade. O codificador aritmético recupera o texto original bit a bit, e o arquivo fica só
-cerca de 0,02 bpc acima do tamanho ideal Σ −log2 q.
+## Resultados principais
 
-Usar o modelo da outra língua custa caro, e o custo não é simétrico. Com os modelos de 10M, o inglês codificado pelo
-modelo português custa 2,31 bpc, enquanto o português codificado pelo modelo inglês custa 3,05 bpc.
+| Método | Português (bpc) | Inglês (bpc) | O que foi medido |
+|---|---:|---:|---|
+| gzip `-9` | 2,891 | 2,872 | Arquivo de teste comprimido |
+| xz `-9e` | 2,205 | 2,186 | Arquivo de teste comprimido |
+| zstd `-19 --long=27` | 2,237 | 2,218 | Arquivo de teste comprimido |
+| Transformer 0,1M | 2,370 | 2,429 | Entropia cruzada, modelo compartilhado |
+| Transformer 1M | 1,799 | 1,850 | Entropia cruzada, modelo compartilhado |
+| **Transformer 10M** | **1,523** | **1,559** | Entropia cruzada, modelo compartilhado |
 
-Também medimos a calibração dos modelos, a loss por posição no contexto, a identificação de língua (uma previsão
-pelo lema de Stein comparada com o erro medido) e o comprimento de descrição (modelo compartilhado, two-part code e
-prequential code length).
+O modelo de 10M reduziu o custo estimado em **30,9% em português e 28,7% em inglês** frente ao xz. Os modelos de 1M também ficaram abaixo dessa referência. Na codificação de 1 milhão de caracteres por língua, as seis configurações recuperaram todos os símbolos e os arquivos ficaram entre **0,01866 e 0,01884 bpc** acima do ideal calculado com as frequências do codificador. Ao incluir o envio dos pesos de 10M para descrever o teste, o custo estimado subiu para **33,45 e 33,49 bpc**.
 
-## Como rodar
+## Relatórios por etapa
 
-Você vai precisar do [uv](https://docs.astral.sh/uv/) para criar o ambiente Python, de uma GPU com CUDA e de cerca de
-5 GB de disco. Nós usamos uma RTX 3060 de 12 GB, compartilhada com outros trabalhos. O modelo de 10M leva cerca de
-1h20 por língua; os de 0,1M e 1M levam minutos.
+| Etapa | O que a análise explica | Evidência |
+|---|---|---|
+| [01 · Corpus e protocolo](docs/01-corpus.md) | Seleção da Wikipédia, normalização, separação por artigo e unidade de medida | [Estatísticas do corpus](results/stats.json) |
+| [02 · Entropia e referências clássicas](docs/02-referencias.md) | Referência uniforme, entropia condicional por n-gramas, efeito amostral e comparação com compressores | [Contagens](results/ngram.json) · [Compressores](results/compressors.tsv) |
+| [03 · Transformer e avaliação](docs/03-transformer.md) | Arquitetura causal, treinamento, conversão de nats em bits, curvas e efeito da posição | [Avaliação no teste](results/runs/eval/summary.json) |
+| [04 · Arquivo e descompressão](docs/04-codificacao.md) | Derivação do comprimento, codificação aritmética, quantização, cabeçalho e teste de ida e volta | [Registros do codificador](results/runs/coder/) |
+| [05 · Transferência entre línguas](docs/05-linguas.md) | Assimetria da penalidade, diagnóstico de confiança e identificação por razão de verossimilhanças | [Avaliação cruzada](results/runs/eval/summary.json) · [Identificação](results/runs/lid.json) |
+| [06 · Comprimento de descrição](docs/06-comprimento.md) | Modelo compartilhado, código de duas partes, prequential e amortização dos pesos | [Custos calculados](results/mdl.json) |
+| [07 · Reprodução e rastreabilidade](docs/07-reproducao.md) | Comandos, dependências e relação entre scripts, logs, tabelas e figuras | [Código experimental](src/) · [Resultados completos](RESULTS.md) |
 
-Os comandos abaixo rodam na raiz do repositório, nesta ordem.
+## Como reproduzir
 
-```bash
-bash src/setup.sh                                   # cria .venv com torch, numpy, pyarrow e matplotlib
-bash src/download.sh                                # baixa os dumps da Wikipédia de 2023-11-01 (parquet) em raw/
-.venv/bin/python src/prepare_data.py raw data       # normaliza o texto e divide treino/validação/teste por artigo
-.venv/bin/python src/ngram_entropy.py data results/ngram.json
-bash src/compressors.sh data > results/compressors.tsv
-bash src/run_gpu.sh > run_gpu.log 2>&1              # treina 0,1M/1M/10M em pt e en, avalia, codifica, identifica língua
-.venv/bin/python src/mdl.py runs results/mdl.json
-.venv/bin/python src/figures.py results figures     # antes, copie runs/ (logs, eval/, coder/, lid.json) para results/runs/
-bash src/make_results.sh                            # reescreve as tabelas de RESULTS.md a partir de results/
-```
+A [reconstrução das tabelas e figuras](docs/07-reproducao.md#reconstruir-a-documentação-dos-experimentos) pode ser feita com os resultados versionados, sem baixar o corpus nem treinar. A [execução completa](docs/07-reproducao.md#executar-novamente-os-experimentos) usa Linux, CUDA, Python 3.11 e os utilitários de linha de comando descritos no protocolo. Os pesos, textos e bitstreams não estão versionados.
 
-Há também uma verificação de sanidade opcional no text8, um benchmark clássico de texto em inglês. Para rodá-la, use
-`bash src/text8_data.sh data` e depois `.venv/bin/python src/train.py text8 1M data runs`.
+## Equipe e créditos
 
-## Estrutura
+Emily Kathrin Ribeiro Silva, Gustavo Ribeiro Bernardo, Lucas Maia Fontes Pineiro, Matheus Ramos de Oliveira Queiroz e Pedro Matheus Simões Ferreira. Docente da disciplina, Prof. Eduardo Jordão Neves.
 
-Todo o código fica em `src/`, com um script por etapa e cerca de 1.000 linhas no total.
-
-- `src/download.sh` e `src/prepare_data.py` baixam a Wikipédia, normalizam o texto e montam os conjuntos de treino,
-  validação e teste.
-- `src/ngram_entropy.py` e `src/compressors.sh` calculam os baselines sem rede neural, com entropia por n-gramas e
-  com gzip, xz e zstd.
-- `src/model.py` define o transformer, e `src/train.py` o treina por uma época, medindo o prequential code length.
-- `src/evaluate.py` mede a entropia cruzada no teste, a matriz entre línguas, a calibração e a loss por posição.
-- `src/coder.py` implementa o codificador aritmético e faz o teste de round trip.
-- `src/lid.py` faz a identificação de língua, com a previsão e a medida.
-- `src/mdl.py` calcula o comprimento de descrição.
-- `src/tables.py`, `src/figures.py` e `src/make_results.sh` geram RESULTS.md e as figuras a partir de `results/`.
-
-A pasta `results/` guarda os resultados brutos (JSON, TSV e logs) usados nas tabelas, e `figures/` guarda as figuras
-de RESULTS.md.
-
-Os pesos dos modelos e o texto não estão no repositório; os scripts reconstroem tudo.
-
-## Dados e créditos
-
-O texto vem da Wikipédia, pelo dataset [`wikimedia/wikipedia`](https://huggingface.co/datasets/wikimedia/wikipedia)
-(dumps de 2023-11-01), sob as licenças CC BY-SA 3.0 e GFDL. Este repositório não redistribui o texto, só números
-calculados a partir dele. O text8 é de Matt Mahoney.
-
-O código, a execução dos experimentos e o texto de RESULTS.md foram produzidos com a ajuda do Claude (Anthropic), um
-assistente de IA.
-
-## Licença
-
-O código está sob a licença MIT (veja [LICENSE](LICENSE)).
+O corpus vem de [wikimedia/wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia), versões de 1º de novembro de 2023. A verificação complementar usa o [text8](https://mattmahoney.net/dc/textdata.html). O código, a execução dos experimentos e a redação original de `RESULTS.md` tiveram auxílio do Claude (Anthropic). O relatório final e os relatórios parciais foram preparados com auxílio do ChatGPT, com base nos registros experimentais e na apresentação da equipe. O código segue a [licença MIT](LICENSE).

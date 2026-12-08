@@ -1,0 +1,44 @@
+\section{Troca de língua e identificação de trechos}
+
+Aplicamos cada par de modelos aos mesmos alvos em português e inglês. Se o texto vem de $P_A$ e os modelos treinados nas duas línguas são $Q_A$ e $Q_B$, a penalidade de usar o modelo rival é
+\[
+H(P_A,Q_B)-H(P_A,Q_A)
+=\DKL(P_A\Vert Q_B)-\DKL(P_A\Vert Q_A).
+\]
+O termo de entropia da fonte cancela. No teste, a diferença mede o custo adicional de trocar um preditor pelo outro. Nos modelos de 10M, o português custa 3,048 bpc com o modelo EN e 1,523 bpc com o modelo PT. O inglês custa 2,311 bpc com o modelo PT e 1,559 bpc com o modelo EN. A penalidade é assimétrica e diminui com o tamanho do modelo nas duas direções.
+
+\begin{center}
+\captionof{table}{Custo adicional do modelo rival e erro de identificação por língua aos 256 caracteres-alvo.}
+\label{tab:idioma}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Tamanho & Excesso PT (bpc) & Excesso EN (bpc) & Erro PT (\%) & Erro EN (\%)\\
+\midrule
+0,1M & 1,654 & 1,049 & 1,82 & 0,93\\
+1M & 1,630 & 0,886 & 1,72 & 0,48\\
+10M & 1,525 & 0,752 & 1,36 & 0,61\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Como a diferença de comprimento vira uma decisão}
+
+Escolhemos a língua cujo modelo dá o menor comprimento ideal ao trecho. Para um trecho da língua $A$, isso equivale a verificar se a log-razão a favor de $A$ é positiva:
+\[
+S_n=\sum_{i=1}^{n}\log_2\frac{q_{A,i}(x_i)}{q_{B,i}(x_i)}.
+\]
+Por língua, usamos 19.531 janelas para estimar a média e o desvio dos incrementos de $S_n$ e outras 19.531 para medir o erro, contando empates como falhas. Na Figura~\ref{fig:erro}, PT e EN atingem 10\% de erro com sete e seis alvos, respectivamente. EN atinge 1\% aos 101 alvos. PT permanece acima de 1\% até 256.
+
+\par\smallskip
+\begingroup\centering
+\includegraphics[width=0.96\linewidth]{figuras/identificacao-resumo.pdf}
+\captionof{figure}{Erro por comprimento do trecho com modelos de 10M. Os pontos indicam o primeiro comprimento que atinge cada limiar observado.}
+\label{fig:erro}
+\par\endgroup\smallskip
+
+A heurística motivada por Chernoff--Stein e a aproximação normal previram 8,8 e 24,9 alvos, respectivamente, para 1\% em EN. O lema trata do erro de tipo II com controle do erro de tipo I para fontes i.i.d. conhecidas. Aqui usamos modelos estimados, caracteres dependentes e limiar fixo. A aproximação normal desconsidera a dependência entre os incrementos \cite{notasestatistica}.
+
+\subsection{Confiança fora da língua de treino}
+
+Na própria língua, a entropia média das distribuições previstas difere da perda realizada em menos de 0,025 bpc nos seis modelos. Já no modelo EN de 10M avaliado em PT, a entropia prevista é 2,671 bpc e a perda é 3,048 bpc. A diferença sinaliza excesso de confiança agregado. A proximidade entre as duas médias, por si só, é insuficiente para demonstrar calibração.

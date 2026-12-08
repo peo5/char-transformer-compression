@@ -1,0 +1,29 @@
+\section*{Resumo}
+\pdfbookmark[1]{Resumo}{resumo}
+Investigamos quando um modelo de linguagem melhora a compressão sem perdas. Treinamos seis transformers de caractere na Wikipédia em português (PT) e inglês (EN). Com pesos compartilhados, os modelos de 10 milhões de parâmetros atingiram 1,523 e 1,559 bits por caractere (bpc), reduções de 30,9\% e 28,7\% em relação ao \texttt{xz -9e}. No teste de codificação de um milhão de caracteres, as seis configurações recuperaram a entrada normalizada e ficaram até 0,019 bpc acima do ideal. Já enviar os pesos do maior modelo eleva o custo estimado para cerca de 33,5 bpc no teste.
+
+\section{Introdução}
+
+Comprimir um arquivo sem perdas significa representá-lo com menos bits e permitir que o receptor o reconstrua exatamente. Compressores de uso geral exploram regularidades no próprio arquivo. Um modelo de linguagem pode aprender em um corpus de treino quais caracteres tendem a aparecer em cada contexto e usar essas probabilidades para representar um texto novo \cite{shannon1951,deletang2024}.
+
+Para saber se isso compensa, é preciso medir quanto o modelo economiza no texto e quanto custa colocar o decodificador em condições de recuperar o arquivo. Comparamos transformers treinados em cada língua com compressores de uso geral, convertemos as previsões em arquivos e medimos o efeito de trocar a língua do modelo ou de transmitir seus pesos.
+
+\section{Da previsão ao código}
+
+Se a distribuição usada pelo codificador atribui probabilidade $q(x)$ ao símbolo observado, seu custo ideal é $-\log_2 q(x)$. Uma previsão de probabilidade 0,9 custa 0,152 bit, enquanto uma de 0,1 custa 3,322 bits. Se a fonte tem distribuição $P$ e o código usa $Q$, o custo médio é
+\[
+H(P,Q)=H(P)+\DKL(P\Vert Q).
+\]
+$H(P)$ é a entropia da fonte e $\DKL(P\Vert Q)\geq0$ é a penalidade por usar probabilidades diferentes das verdadeiras. Conhecer o contexto $C$ reduz a entropia de $H(X)$ para $H(X\mid C)$, uma economia ideal de $I(X;C)$ bits por símbolo \cite{cover2006,nevesentropia}.
+
+A desigualdade de Kraft limita os comprimentos de códigos prefixos e leva ao limite de entropia. Um código de Shannon para blocos de $N$ símbolos fica a menos de um bit por bloco do ideal, em média. Para uma fonte i.i.d., a propriedade de equipartição assintótica mostra que quase toda a probabilidade se concentra em um conjunto de tamanho aproximadamente $2^{NH(X)}$ na escala exponencial \cite{shannon1948,notasaep,notascodificacao}.
+
+No nosso caso, $q_i(x_i)$ é a probabilidade dada ao caractere observado na posição $i$, considerando o contexto disponível. O logaritmo converte o produto de probabilidades atribuído ao texto em uma soma de custos.
+\begin{equation}
+L_{\mathrm{ideal}}
+= -\log_2 \prod_{i=1}^N q_i(x_i)
+= \sum_{i=1}^N -\log_2 q_i(x_i)
+= N\,\widehat H_N .
+\label{eq:loss}
+\end{equation}
+A entropia cruzada empírica $\widehat H_N$ é a \emph{loss} média em bpc, e $L_{\mathrm{ideal}}$ é o comprimento total em bits. O codificador aritmético refina um intervalo proporcionalmente a $q_i(x_i)$ a cada passo. Sua largura final é o mesmo produto \cite{witten1987}. O tamanho efetivo inclui a representação binária do intervalo, a precisão finita e a estrutura do arquivo.
